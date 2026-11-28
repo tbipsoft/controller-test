@@ -1140,8 +1140,7 @@ fn stick(p: &mut P, g: &Geo, c: (f32, f32), idx: usize, st: &State, click: Btn, 
     p.circle(cx, cy, g.stick_r - 1.0, DARK);
     p.ring(cx, cy, travel, 1.0, LINE);
     // bordas alcancadas (mostra se o curso e redondo e completo)
-    for s in 0..SECTORS {
-        let r = st.reach[idx][s];
+    for (s, &r) in st.reach[idx].iter().enumerate().take(SECTORS) {
         if r >= 0.05 {
             let a =
                 (s as f32 + 0.5) / SECTORS as f32 * std::f32::consts::TAU - std::f32::consts::PI;
