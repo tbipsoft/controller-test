@@ -41,11 +41,12 @@ controles que ele tem. Aparelhos não reconhecidos usam um desenho genérico.
 
 1. Abra a página da [última versão](https://github.com/tbipsoft/controller-test/releases/latest)
    (no GitHub, é o link **Releases** na coluna da direita).
-2. Em **Assets**, baixe o arquivo `controller-test.tar.gz` e extraia. Dentro há dois arquivos:
+2. Em **Assets**, baixe o arquivo `controller-test.tar.gz` e extraia. Dentro estão:
    - `controller-test`: o programa;
-   - `Controller Test.sh`: o script que abre o programa pelo menu.
+   - `Controller Test.sh`: o script que abre o programa pelo menu;
+   - `LICENSE` e `OFL-*.txt`: as licenças do app e das fontes (não precisam ir para o cartão).
 3. Coloque o cartão microSD no computador. Na raiz dele, abra a pasta `roms/tools`, crie
-   dentro dela uma pasta `Tbip` (se ainda não existir) e copie os dois arquivos para lá.
+   dentro dela uma pasta `Tbip` (se ainda não existir) e copie o programa e o script para lá.
 4. Devolva o cartão ao aparelho e ligue. Abra o menu do sistema (geralmente pelo botão
    **Start**) e vá em **Options → Tools**. Se deu tudo certo, aparece a pasta **Tbip** com o
    **Controller Test** dentro.
