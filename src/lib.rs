@@ -4,3 +4,4 @@ pub mod gfx;
 pub mod header;
 pub mod pad;
 pub mod ui;
+pub mod update;

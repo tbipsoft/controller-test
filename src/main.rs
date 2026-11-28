@@ -17,16 +17,19 @@ use std::{
 
 use controller_test::{
     devices::{self, Detected},
+    gfx::Fonts,
     pad::{
         key_as_button, parse_exit, parse_map, parse_mapping, Axis, Binds, Btn, ExitKey, Input,
         State,
     },
     ui::{parse_accent, parse_layout, Config, Layout, Renderer, ACCENT},
+    update,
 };
 use sdl2::{
     controller::{Axis as SAxis, Button as SBtn, GameController},
     event::{Event, WindowEvent},
     joystick::{HatState, Joystick},
+    keyboard::Keycode,
     pixels::PixelFormatEnum,
 };
 
@@ -45,6 +48,8 @@ USO: controller-test [opcoes]
   --list            lista os controles detectados (nome, GUID, mapeamento) e sai
   --screenshot PPM  (depuracao) desenha um quadro de exemplo sem janela e sai
   --size LxA        tamanho do --screenshot (padrao 1280x720)
+  --no-update-check nao procura versao nova no GitHub
+  --update-preview V  (depuracao) mostra o aviso de versao nova como se V fosse a nova
   -h, --help        esta ajuda
 ";
 
@@ -57,6 +62,8 @@ struct Args {
     map: Vec<(u8, Btn)>,
     screenshot: Option<PathBuf>,
     size: (usize, usize),
+    update_check: bool,
+    update_preview: Option<String>,
 }
 
 fn parse_size(s: &str) -> Result<(usize, usize), String> {
@@ -79,6 +86,8 @@ fn parse_args() -> Result<Args, String> {
         list: false,
         screenshot: None,
         map: Vec::new(),
+        update_check: true,
+        update_preview: None,
     };
     let mut it = env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -93,6 +102,8 @@ fn parse_args() -> Result<Args, String> {
             "--list" => a.list = true,
             "--map" => a.map = parse_map(&val("--map")?)?,
             "--screenshot" => a.screenshot = Some(PathBuf::from(val("--screenshot")?)),
+            "--no-update-check" => a.update_check = false,
+            "--update-preview" => a.update_preview = Some(val("--update-preview")?),
             "-h" | "--help" => {
                 print!("{HELP}");
                 process::exit(0);
@@ -115,6 +126,43 @@ fn main() {
         eprintln!("erro: {e}");
         process::exit(1);
     }
+}
+
+/// Com o aviso de versao nova aberto: A, B, Start, Enter, Esc, Espaco ou toque o fecham.
+fn dismisses_dialog(ev: &Event) -> bool {
+    match ev {
+        Event::KeyDown {
+            keycode: Some(k), ..
+        } => matches!(
+            *k,
+            Keycode::Return | Keycode::KpEnter | Keycode::Escape | Keycode::Space
+        ),
+        Event::ControllerButtonDown { button, .. } => {
+            matches!(button, SBtn::A | SBtn::B | SBtn::Start)
+        }
+        Event::MouseButtonDown { .. } => true,
+        _ => false,
+    }
+}
+
+/// Eventos que continuam valendo com o aviso aberto (fechar a janela, redesenho, controles
+/// conectados). Botoes, eixos e teclas nao entram no teste enquanto o aviso estiver na tela.
+fn passes_dialog(ev: &Event) -> bool {
+    matches!(
+        ev,
+        Event::Quit { .. }
+            | Event::Window { .. }
+            | Event::JoyDeviceAdded { .. }
+            | Event::JoyDeviceRemoved { .. }
+    )
+}
+
+/// Soltar um botao/tecla (para ignorar a soltura do botao que fechou o aviso).
+fn is_release(ev: &Event) -> bool {
+    matches!(
+        ev,
+        Event::ControllerButtonUp { .. } | Event::JoyButtonUp { .. } | Event::KeyUp { .. }
+    )
 }
 
 struct Dev {
@@ -384,11 +432,20 @@ fn run(args: Args) -> Result<(), String> {
         demo.controls = profile.controls();
         demo.exit_combo = exit;
         let mut r = Renderer::with_profile(sw, sh, profile);
-        r.draw(&demo, 0.0, &args.cfg)
-            .write_ppm(path)
-            .map_err(|e| e.to_string())?;
+        let mut f = r.draw(&demo, 0.0, &args.cfg).clone();
+        if let Some(v) = &args.update_preview {
+            update::draw_dialog(&mut f, &Fonts::new(), v, args.cfg.accent);
+        }
+        f.write_ppm(path).map_err(|e| e.to_string())?;
         return Ok(());
     }
+
+    // Procura versao nova em segundo plano: a tela abre na hora e, sem rede, nada aparece.
+    let updates = update::spawn(args.update_check, args.update_preview.clone());
+    let mut dialog: Option<String> = None;
+
+    let fonts = Fonts::new();
+    let mut ignore_release_until = Instant::now();
 
     // recebe os botoes mesmo se a janela nao estiver em foco (ex.: ES ainda ativo)
     sdl2::hint::set("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
@@ -447,7 +504,23 @@ fn run(args: Args) -> Result<(), String> {
     let mut force = true;
     let mut quit = false;
     while !quit {
+        if let Ok(v) = updates.try_recv() {
+            dialog = Some(v);
+            force = true;
+        }
         for ev in pump.poll_iter() {
+            // Com o aviso de versao nova aberto, a entrada so serve para fecha-lo.
+            if dialog.is_some() && !passes_dialog(&ev) {
+                if dismisses_dialog(&ev) {
+                    dialog = None;
+                    force = true;
+                    ignore_release_until = Instant::now() + Duration::from_millis(500);
+                }
+                continue;
+            }
+            if is_release(&ev) && Instant::now() < ignore_release_until {
+                continue;
+            }
             match &ev {
                 Event::Quit { .. } => quit = true,
                 Event::JoyDeviceAdded { which, .. } => {
@@ -507,8 +580,14 @@ fn run(args: Args) -> Result<(), String> {
             state.dirty = false;
             force = false;
             let f = rend.draw(&state, t, &args.cfg);
-            tex.update(None, f.data(), f.pitch())
-                .map_err(|e| e.to_string())?;
+            if let Some(v) = &dialog {
+                let mut f = f.clone();
+                update::draw_dialog(&mut f, &fonts, v, args.cfg.accent);
+                tex.update(None, f.data(), f.pitch())
+            } else {
+                tex.update(None, f.data(), f.pitch())
+            }
+            .map_err(|e| e.to_string())?;
             canvas.copy(&tex, None, None)?;
             canvas.present();
         } else {

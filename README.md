@@ -63,6 +63,10 @@ controles que ele tem. Aparelhos não reconhecidos usam um desenho genérico.
   aparelho enviou, mas que o sistema não sabe o nome.
 - **Volume (VOL − / +):** acende se o sistema entregar essas teclas ao app.
 
+🔔 Com o aparelho conectado à internet, o app avisa quando houver uma **versão nova**. Por enquanto a
+atualização é manual: baixe a versão nova e substitua os arquivos na pasta `Tbip`, como em
+[Como instalar](#-como-instalar).
+
 ## 💬 Encontrou um problema ou tem uma sugestão?
 
 Se algo não funcionou no seu aparelho ou você tem uma ideia para melhorar o app,
