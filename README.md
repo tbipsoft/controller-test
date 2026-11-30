@@ -10,6 +10,8 @@
 
 # Controller Test
 
+[![Downloads](https://img.shields.io/github/downloads/tbipsoft/controller-test/total)](https://github.com/tbipsoft/controller-test/releases)
+
 Mostra na tela, em tempo real, tudo o que o controle do aparelho envia: cada botão, os gatilhos, os
 dois analógicos e as teclas de volume. Ótimo para descobrir se algum botão está falhando ou se um
 analógico tem folga ou não chega até o fim. Substitui o `Controller Tester` do dArkOS, que só mostra
